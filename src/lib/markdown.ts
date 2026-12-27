@@ -18,6 +18,20 @@ export function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
+/**
+ * 标题锚点（GitHub 风格）：小写 → 去掉标点 / 表情等符号 → 空白转连字符。
+ *
+ * 例：`✨ 功能` → `-功能`（与 README 里的 `[功能](#-功能)` 一致）。
+ * 中文、英文、数字保留；重复标题由调用方追加 `-1` / `-2` 后缀。
+ */
+export function slugifyHeading(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, "")
+    .replace(/\s+/g, "-");
+}
+
 /** 属性值转义（用于属性上下文，比 escapeHtml 多处理单引号） */
 function escapeAttr(s: string): string {
   return escapeHtml(s).replace(/'/g, "&#39;");

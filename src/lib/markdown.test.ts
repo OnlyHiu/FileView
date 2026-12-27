@@ -8,7 +8,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { renderMarkdown } from "./markdown.ts";
+import { renderMarkdown, slugifyHeading } from "./markdown.ts";
 
 /** 输出中是否还残留可执行的 script 标签 */
 function hasScript(html: string): boolean {
@@ -206,3 +206,25 @@ test("反斜杠转义的标点按原样输出", () => {
   assert.equal(/<em>/.test(html), false);
 });
 
+// ============================================================
+// 标题锚点与跨文档链接（v0.2.3）
+// ============================================================
+
+test("标题锚点按 GitHub 风格生成（保留中文、去除符号、空格转连字符）", () => {
+  assert.equal(slugifyHeading("✨ 功能"), "-功能");
+  assert.equal(slugifyHeading("Hello, World!"), "hello-world");
+  assert.equal(slugifyHeading("第 1 章"), "第-1-章");
+  assert.equal(slugifyHeading("snake_case 与-dash"), "snake_case-与-dash");
+});
+
+test("指向其他 Markdown 的带锚点链接保留完整 href", () => {
+  const html = renderMarkdown("[下一章](docs/next.md#章节)");
+  assert.equal(html.includes('href="docs/next.md#章节"'), true);
+  assert.equal(html.includes('class="md-link"'), true);
+});
+
+test("锚点链接的 href 含编码片段时不被当作危险协议", () => {
+  const html = renderMarkdown("[下一章](next.md#%E7%AB%A0%E8%8A%82)");
+  assert.equal(html.includes('href="next.md#%E7%AB%A0%E8%8A%82"'), true);
+  assert.equal(html.includes('href="#"'), false);
+});

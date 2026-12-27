@@ -328,16 +328,22 @@ function extOf(path: string | null): string | null {
   return m ? m[1].toLowerCase() : null;
 }
 
-/** 按扩展名判定文件大类；未命名标签页按 JSON（粘贴解析是主场景），其余未知扩展名按纯文本 */
+/**
+ * 按扩展名判定文件大类。
+ *
+ * 未命名标签页与未知扩展名一律按**纯文本**处理：新建文档不再被预设为 JSON，
+ * 任意文字都不会出现 JSON 语法报错。JSON 只是众多受支持的文本格式之一，
+ * 只有真正的 JSON 文件（按扩展名识别）才进入结构化解析。
+ */
 export function kindFromPath(path: string | null): FileKind {
-  if (!path) return "json";
+  if (!path) return "text";
   const ext = extOf(path);
   return (ext && EXT_KIND[ext]) || "text";
 }
 
-/** 高亮语言（按扩展名细分，未知扩展名按纯文本） */
+/** 高亮语言（按扩展名细分；未命名 / 未知扩展名按纯文本，不默认高亮成 JSON） */
 export function langFromPath(path: string | null): Lang {
-  if (!path) return "json";
+  if (!path) return "text";
   const ext = extOf(path);
   if (!ext) return "text";
   return EXT_LANG[ext] ?? "text";
@@ -379,7 +385,7 @@ export function viewsFor(kind: FileKind): { value: ViewMode; label: string; icon
       ];
     case "markdown":
       return [
-        { value: "preview", label: "预览", icon: "file" },
+        { value: "preview", label: "阅读", icon: "file" },
         { value: "raw", label: "源码", icon: "code" },
       ];
     case "ini":

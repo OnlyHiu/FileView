@@ -83,6 +83,7 @@ export const MenuBar: React.FC<MenuBarProps> = (p) => {
     const q = cb.current;
     const jsonOnly = !q.hasTab || !q.isJson;
     const views = viewsFor(q.fileKind);
+    const markdown = q.fileKind === "markdown";
     return [
       {
         label: "文件",
@@ -162,19 +163,19 @@ export const MenuBar: React.FC<MenuBarProps> = (p) => {
           {
             label: "解析模式：严格 JSON",
             checked: q.parseMode === "strict",
-            disabled: !q.hasTab,
+            disabled: jsonOnly,
             onClick: () => q.onParseMode("strict"),
           },
           {
             label: "解析模式：JSONC（注释 / 尾逗号）",
             checked: q.parseMode === "jsonc",
-            disabled: !q.hasTab,
+            disabled: jsonOnly,
             onClick: () => q.onParseMode("jsonc"),
           },
           {
             label: "解析模式：JSONL（逐行）",
             checked: q.parseMode === "jsonl",
-            disabled: !q.hasTab,
+            disabled: jsonOnly,
             onClick: () => q.onParseMode("jsonl"),
           },
         ],
@@ -182,21 +183,38 @@ export const MenuBar: React.FC<MenuBarProps> = (p) => {
       {
         label: "视图",
         entries: [
-          {
-            label: "查看工具",
-            shortcut: "Ctrl+B",
-            checked: q.panel === "viewer",
-            onClick: () => q.onTogglePanel("viewer"),
-          },
-          "separator",
-          ...views.map((v) => ({
-            label: `${v.label}视图`,
-            checked: q.panel === "viewer" && q.view === v.value,
-            onClick: () => {
-              q.onView(v.value);
-              q.onShowPanel("viewer");
-            },
-          })),
+          // Markdown：阅读在主区域整页显示，Ctrl+B 直接在「阅读 ↔ 源码」之间切换
+          ...(markdown
+            ? ([
+                {
+                  label: "Markdown 阅读（整页）",
+                  shortcut: "Ctrl+B",
+                  checked: q.view === "preview",
+                  onClick: () => q.onView(q.view === "preview" ? "raw" : "preview"),
+                },
+                {
+                  label: "Markdown 源码编辑",
+                  checked: q.view !== "preview",
+                  onClick: () => q.onView("raw"),
+                },
+              ] as Entry[])
+            : ([
+                {
+                  label: "查看工具",
+                  shortcut: "Ctrl+B",
+                  checked: q.panel === "viewer",
+                  onClick: () => q.onTogglePanel("viewer"),
+                },
+                "separator",
+                ...views.map((v) => ({
+                  label: `${v.label}视图`,
+                  checked: q.panel === "viewer" && q.view === v.value,
+                  onClick: () => {
+                    q.onView(v.value);
+                    q.onShowPanel("viewer");
+                  },
+                })),
+              ] as Entry[])),
           "separator",
           {
             label: "JSONPath 查询面板",

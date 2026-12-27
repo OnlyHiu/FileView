@@ -248,7 +248,11 @@ body {
   font-weight: 600;
   line-height: 1.3;
   margin: 1em 0 0.5em;
+  /* 锚点跳转时给标题留一点上边距，避免贴在阅读区顶部 */
+  scroll-margin-top: 12px;
 }
+.markdown-body > :first-child { margin-top: 0; }
+.markdown-body > :last-child { margin-bottom: 0; }
 .markdown-body h1 { font-size: 1.7em; border-bottom: 1px solid var(--stroke-color); padding-bottom: 0.25em; }
 .markdown-body h2 { font-size: 1.4em; border-bottom: 1px solid var(--stroke-color); padding-bottom: 0.2em; }
 .markdown-body h3 { font-size: 1.2em; }
@@ -308,7 +312,14 @@ body {
   border-top: 1px solid var(--stroke-strong);
   margin: 1.2em 0;
 }
-.markdown-body a { color: var(--accent-text); text-decoration: underline; }
+.markdown-body a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.markdown-body a:hover { background: var(--accent-subtle); border-radius: 3px; }
 .markdown-body img { max-width: 100%; border-radius: 4px; }
 .markdown-body del { color: var(--ink-tertiary); }
 .markdown-body .md-table {

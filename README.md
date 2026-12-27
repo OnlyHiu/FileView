@@ -19,7 +19,7 @@
 
 ## 简介
 
-FileView 是一款 Windows 桌面应用，采用 Notepad++ 的操作逻辑：**文档区恒为文本**，树形 / 表格 / 预览等查看能力收进右侧可关闭的「查看工具」面板，格式化等 JSON 专用操作集中在「格式化」菜单。
+FileView 是一款 Windows 桌面应用。**新建文档默认按纯文本编辑**，JSON 只是按扩展名识别的一种文本格式，不再把新文档预设为 JSON 并报语法错误；打开 Markdown 直接进入**整页阅读**，可点击相对链接跳到其它 Markdown 文档与标题锚点，`Ctrl+B` 一键回到源码编辑。树形 / 表格 / 预览等其余查看能力仍收进右侧可关闭的「查看工具」面板，格式化等 JSON 专用操作集中在「格式化」菜单。
 支持 JSON、Markdown、YAML、TOML、CSV、XML、HTML、INI、代码文件与日志的查看与编辑，
 内置文档内查找、撤销 / 重做、JSONPath 查询，并可深度集成 Windows 资源管理器（右键菜单 / 文件关联 / 开机自启）。
 
@@ -35,13 +35,13 @@ FileView 是一款 Windows 桌面应用，采用 Notepad++ 的操作逻辑：**�
 
 | 模块 | 说明 |
 |---|---|
-| **多格式查看** | JSON：树形（虚拟滚动）/ 表格（对象数组转表）/ 原始；Markdown：预览（标题 / 列表 / 引用 / 表格 / 硬换行，结构保真）/ 源码；YAML·TOML：键结构 / 源码；CSV·TSV：表格（自动识别分隔符）；XML：标签树；HTML：沙箱预览；代码文件：符号大纲 / 源码；日志：级别与时间戳着色 |
-| **面板化布局** | 文档区始终显示文本；查看工具 / JSONPath 查询 / 设置均为右侧可拖拽停靠面板，互不遮挡，Esc 一键关闭 |
+| **多格式查看** | JSON：树形（虚拟滚动）/ 表格（对象数组转表）/ 原始；Markdown：整页阅读（标题 / 列表 / 引用 / 表格 / 硬换行，结构保真；标题锚点、可点击的跨文件链接）/ 源码；YAML·TOML：键结构 / 源码；CSV·TSV：表格（自动识别分隔符）；XML：标签树；HTML：沙箱预览；代码文件：符号大纲 / 源码；日志：级别与时间戳着色 |
+| **整页阅读 + 面板化布局** | Markdown 阅读直接铺满主区域，点击文档内链接可跳到另一篇 Markdown（支持 `#锚点`），`Ctrl+B` 或「编辑源码」切回编辑器；其它查看工具 / JSONPath 查询 / 设置仍为右侧可拖拽停靠面板，互不遮挡，Esc 一键关闭 |
 | **查找与替换** | Notepad++ 式查找：命中在文档中高亮、查找 / 替换词历史下拉回选、区分大小写、替换 / 全部替换（`Ctrl+F` / `Ctrl+H`）、`Enter` 逐处跳转、`F3` 下一处 |
 | **文件夹搜索** | `Ctrl+Alt+F` 在文件夹中递归搜索：底部「搜索结果」窗口列出全部命中（文件 + 行列 + 原文），点击即跳转定位，并可对全部命中批量替换 |
 | **历史** | 撤销 / 重做（Ctrl+Z / Ctrl+Y，600ms 合并连续输入）|
 | **语法高亮** | JSON / Markdown / YAML / TOML / CSV / XML / HTML / 日志 + 20+ 代码家族（JS·TS·Python·Rust·Go·Java·C#·C++…）关键字、类型、函数与内置常量着色 |
-| **解析诊断** | 行列级错误定位、错误行高亮；严格 JSON / JSONC（注释、尾逗号）/ JSONL（逐行）|
+| **解析诊断** | 仅对 JSON 扩展名文件生效（新建 / 未命名文档按纯文本，不再误报）；行列级错误定位、错误行高亮；严格 JSON / JSONC（注释、尾逗号）/ JSONL（逐行）|
 | **查询** | JSONPath（`$.a.b[0]`、`[*]`、`..key`、`['key']`）+ 全文搜索（键/值，点击跳转树节点）|
 | **编辑保存** | 文档区直接编辑；**Ctrl+S 保存**、Ctrl+Shift+S 另存为、格式化（2/4 空格/Tab）、压缩、键排序、字符串转义 / 反转义（均在「格式化」菜单）|
 | **标签页** | 多标签编辑、脏标记（未保存 •）、空白页可删除、拖拽打开、文件变更自动重载 |
@@ -53,7 +53,7 @@ FileView 是一款 Windows 桌面应用，采用 Notepad++ 的操作逻辑：**�
 | 类型 | 扩展名 | 视图 |
 |---|---|---|
 | JSON 家族 | `.json` `.jsonc` `.json5` `.jsonl` `.ndjson` `.har` `.geojson` `.webmanifest` | 树形 / 表格 / 原始 |
-| Markdown | `.md` `.markdown` `.mdown` | 预览 / 源码 |
+| Markdown | `.md` `.markdown` `.mdown` | 整页阅读 / 源码 |
 | 配置 | `.ini` `.cfg` `.conf` `.config` `.properties` `.env` `.yaml` `.yml` `.toml` | 结构 / 源码 |
 | 数据 | `.csv` `.tsv` | 表格 |
 | 标记语言 | `.xml` `.svg` `.html` `.htm` `.vue` `.svelte` | 结构 / 预览 |
@@ -64,14 +64,15 @@ FileView 是一款 Windows 桌面应用，采用 Notepad++ 的操作逻辑：**�
 
 | 区域 | 说明 |
 |---|---|
-| 文档区 | 始终显示当前文件文本：行号、语法高亮、当前行高亮、错误行标注，可直接编辑保存 |
-| 查看工具面板 | 右侧停靠，按文件类型提供树形 / 表格 / 预览 / 结构 / 大纲 / 原始视图，可拖拽调宽 |
+| 文档区 | 源码编辑：行号、语法高亮、当前行高亮、错误行标注，可直接编辑保存；新建文档默认是纯文本 |
+| Markdown 阅读区 | 打开 `.md` 后直接铺满主区显示渲染结果，正文可全宽滚动；顶部工具条可「编辑源码」，标题自带锚点；点击 `[链接](other.md)` 在应用内打开目标文件，支持 `#锚点` |
+| 查看工具面板 | 右侧停靠，按文件类型提供树形 / 表格 / 预览 / 结构 / 大纲 / 原始视图，可拖拽调宽（Markdown 阅读不使用该面板）|
 | 查询面板 | JSONPath 查询与全文搜索，点击结果定位到树节点 |
 | 设置面板 | 外观、编辑器偏好、Windows 右键菜单 / 文件关联 / 开机自启 |
 | 查找栏 | 文档区顶部：`Ctrl+F` 打开，`Ctrl+H` 展开替换行，命中在正文中高亮 |
 | 搜索结果 | 底部面板：列出当前文档与文件夹搜索的全部命中，点击跳转，高度可拖拽 |
 
-> 面板与文档区并存，打开设置不会遮挡正文，随时可关闭。
+> 非 Markdown 文档仍为「文档区 + 面板」并存；Markdown 阅读时主区域整页显示，不再半屏预览。
 
 ## 📥 下载
 
@@ -79,8 +80,8 @@ FileView 是一款 Windows 桌面应用，采用 Notepad++ 的操作逻辑：**�
 
 | 文件 | 说明 |
 |---|---|
-| [**FileView_0.2.2_x64_zh-CN.msi**](https://github.com/OnlyHiu/FileView/releases/latest/download/FileView_0.2.2_x64_zh-CN.msi) | MSI 安装包（简体中文，推荐）|
-| [**FileView_0.2.2_x64_en-US.msi**](https://github.com/OnlyHiu/FileView/releases/latest/download/FileView_0.2.2_x64_en-US.msi) | MSI 安装包（英文）|
+| [**FileView_0.2.3_x64_zh-CN.msi**](https://github.com/OnlyHiu/FileView/releases/latest/download/FileView_0.2.3_x64_zh-CN.msi) | MSI 安装包（简体中文，推荐）|
+| [**FileView_0.2.3_x64_en-US.msi**](https://github.com/OnlyHiu/FileView/releases/latest/download/FileView_0.2.3_x64_en-US.msi) | MSI 安装包（英文）|
 | [**fileview.exe**](https://github.com/OnlyHiu/FileView/releases/latest/download/fileview.exe) | 免安装单文件，双击即用 |
 
 > 安装包使用 **Microsoft WiX Toolset** 官方工具链生成（MSI 格式）。
@@ -137,6 +138,9 @@ node scripts/bench-highlight.mjs  # 大文件分词性能基准
     ├── RELEASE-v0.2.0.md   # v0.2.0 发行说明
     ├── AUDIT-v0.2.0.md     # v0.2.0 代码审核报告
     ├── RELEASE-v0.2.1.md   # v0.2.1 发行说明
+    ├── PLAN-v0.2.3.md      # v0.2.3 需求计划
+    ├── RELEASE-v0.2.3.md   # v0.2.3 发行说明
+    ├── AUDIT-v0.2.3.md     # v0.2.3 代码审核报告
     ├── PLAN-v0.2.2.md      # v0.2.2 需求计划
     ├── RELEASE-v0.2.2.md   # v0.2.2 发行说明
     └── AUDIT-v0.2.2.md     # v0.2.2 代码审核报告

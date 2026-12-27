@@ -46,7 +46,7 @@ import {
 /** 分离窗口只应消费一次负载（React StrictMode 下 effect 会执行两次） */
 let detachPayloadHandled = false;
 
-const APP_VERSION = "0.2.2";
+const APP_VERSION = "0.2.3";
 
 /** 会话快照键：webview 刷新（如右键菜单「刷新」）后据此恢复已打开的文件 */
 const SESSION_KEY = "fileview.session.v1";
@@ -127,12 +127,14 @@ export default function App() {
   const findNext = useJsonStore((s) => s.findNext);
   const docReveal = useJsonStore((s) => s.docReveal);
   const toggleReplace = useJsonStore((s) => s.toggleReplace);
+  const replaceOpen = useJsonStore((s) => s.replaceOpen);
 
   const setResultsOpen = useSearchStore((s) => s.setResultsOpen);
   const searchFolder = useSearchStore((s) => s.searchFolder);
 
   const settings = useSettingsStore((s) => s.settings);
   const loadSettings = useSettingsStore((s) => s.load);
+  const isMarkdown = fileKind === "markdown";
 
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -539,8 +541,32 @@ export default function App() {
     else setPanel("none");
   }, [findOpen, closeFind, setPanel]);
 
+  /**
+   * 切换视图。
+   *
+   * Markdown 的「阅读」视图直接铺满主区域（不是右侧面板），进入阅读时顺手收起
+   * 查找栏 / 查看工具面板，避免它们占据阅读空间或抢焦点。
+   */
+  const changeView = useCallback(
+    (v: ViewMode) => {
+      if (isMarkdown && v === "preview") {
+        if (findOpen) closeFind();
+        if (panel === "viewer") setPanel("none");
+      }
+      setView(v);
+    },
+    [isMarkdown, findOpen, closeFind, panel, setPanel, setView]
+  );
+
   /** 查找栏开合切换（Ctrl+F / 菜单）：关闭时一并收起底部搜索结果窗口 */
   const toggleFind = useCallback(() => {
+    // Markdown 阅读模式：切回源码视图再查找——查找高亮 / 定位只在源码编辑器里显示
+    if (isMarkdown && view === "preview") {
+      setView("raw");
+      openFind();
+      setResultsOpen(true);
+      return;
+    }
     if (findOpen) {
       closeFind();
       setResultsOpen(false);
@@ -548,21 +574,45 @@ export default function App() {
     }
     openFind();
     setResultsOpen(true);
-  }, [findOpen, closeFind, openFind, setResultsOpen]);
+  }, [isMarkdown, view, setView, findOpen, closeFind, openFind, setResultsOpen]);
 
   /** 替换行：关闭查找栏时一并收起 */
   const toggleReplaceRow = useCallback(() => {
+    if (isMarkdown && view === "preview") {
+      setView("raw");
+      if (!findOpen) {
+        openFind();
+        setResultsOpen(true);
+      }
+      if (!replaceOpen) toggleReplace();
+      return;
+    }
     if (!findOpen) {
       openFind();
       setResultsOpen(true);
     }
     toggleReplace();
-  }, [findOpen, openFind, toggleReplace, setResultsOpen]);
+  }, [isMarkdown, view, setView, findOpen, openFind, replaceOpen, toggleReplace, setResultsOpen]);
 
   // 查找栏关闭后，底部的搜索结果窗口一并关闭
   useEffect(() => {
     if (!findOpen) setResultsOpen(false);
   }, [findOpen, setResultsOpen]);
+
+  // 进入 Markdown 阅读模式（含切标签后自动落入阅读视图）时收起查找栏；
+  // 否则查找栏会盖在渲染后的阅读区上，且查找定位对只读预览不起作用。
+  useEffect(() => {
+    if (isMarkdown && view === "preview" && findOpen) closeFind();
+  }, [isMarkdown, view, findOpen, closeFind]);
+
+  /** Ctrl+B：Markdown 切换「整页阅读 ↔ 源码编辑」；其他类型仍切换查看工具面板 */
+  const toggleViewerOrReading = useCallback(() => {
+    if (isMarkdown) {
+      changeView(view === "preview" ? "raw" : "preview");
+      return;
+    }
+    togglePanel("viewer");
+  }, [isMarkdown, view, changeView, togglePanel]);
 
   // ============ 快捷键 ============
   useEffect(() => {
@@ -602,7 +652,7 @@ export default function App() {
         togglePanel("query");
       } else if (ctrl && key === "b") {
         e.preventDefault();
-        togglePanel("viewer");
+        toggleViewerOrReading();
       } else if (ctrl && key === ",") {
         e.preventDefault();
         togglePanel("settings");
@@ -640,7 +690,7 @@ export default function App() {
     toggleReplaceRow,
     searchFolder,
     findNext,
-    togglePanel,
+    toggleViewerOrReading,
     undo,
     redo,
     zoomFont,
@@ -735,12 +785,21 @@ export default function App() {
   }, [findMatches, findIndex, findQuery]);
 
   const isJson = fileKind === "json";
-  // 眼睛按钮：打开查看工具面板并切到该文件大类的默认视图
-  // （Markdown/HTML → 预览，JSON → 树形，CSV → 表格，配置类 → 结构）
+  /**
+   * Markdown 阅读视图：在**主区域整页**渲染，不再占用右侧半屏查看工具面板。
+   * 其它类型（HTML / JSON / CSV / …）仍然沿用右侧查看工具面板。
+   */
+  const markdownReading = isMarkdown && !!activeTab && view === "preview";
   const previewView = defaultViewFor(fileKind);
-  const previewActive = panel === "viewer" && view === previewView;
+  const previewActive = isMarkdown
+    ? markdownReading
+    : panel === "viewer" && view === previewView;
 
   const togglePreview = () => {
+    if (isMarkdown) {
+      changeView(markdownReading ? "raw" : "preview");
+      return;
+    }
     if (previewActive) {
       setPanel("none");
       return;
@@ -772,7 +831,9 @@ export default function App() {
         if (view === "table") return <TableView />;
         return <RawView readOnly />;
       case "markdown":
-        return view === "preview" ? <MarkdownPreview /> : <RawView readOnly />;
+        // Markdown 的阅读视图在主区域整页渲染（见 markdownReading），
+        // 右侧查看工具面板不再承载 Markdown 预览。
+        return <RawView readOnly />;
       case "ini":
         return view === "structure" ? <IniView /> : <RawView readOnly />;
       case "yaml":
@@ -881,7 +942,7 @@ export default function App() {
         onRedo={redo}
         onTogglePanel={togglePanel}
         onShowPanel={setPanel}
-        onView={(v: ViewMode) => setView(v)}
+        onView={changeView}
         onToggleTheme={toggleTheme}
         onZoom={zoomFont}
         onAbout={() => setAboutOpen(true)}
@@ -914,7 +975,13 @@ export default function App() {
         <ToolDivider />
         <ToolButton
           icon="eye"
-          title="预览 (Ctrl+B)"
+          title={
+            isMarkdown
+              ? markdownReading
+                ? "返回源码编辑 (Ctrl+B)"
+                : "Markdown 阅读 (Ctrl+B)"
+              : "预览 (Ctrl+B)"
+          }
           onClick={togglePreview}
           active={previewActive}
         />
@@ -972,8 +1039,10 @@ export default function App() {
       <div className="flex-1 min-h-0 flex flex-col">
         <div className="flex-1 min-h-0 flex">
           <main className="relative flex-1 min-w-0 min-h-0 flex flex-col bg-smoke-bg-layer">
-            {findOpen && <FindBar />}
-            {activeTab ? (
+            {findOpen && !markdownReading && <FindBar />}
+            {markdownReading ? (
+              <MarkdownPreview onEdit={() => changeView("raw")} />
+            ) : activeTab ? (
               <SourceEditor
                 text={activeText}
                 lang={langFromPath(activeTab.path)}
@@ -988,7 +1057,7 @@ export default function App() {
             ) : (
               <EmptyState onOpen={() => void handleOpen()} />
             )}
-            {activeTab && isDocEmpty && (
+            {!markdownReading && activeTab && isDocEmpty && (
               <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
                 <div className="text-center text-ink-tertiary text-[13px] leading-6">
                   空白文档 · 按 Ctrl+O 打开文件，或直接粘贴内容
@@ -997,7 +1066,7 @@ export default function App() {
             )}
           </main>
 
-          {panel !== "none" && (
+          {panel !== "none" && !(isMarkdown && panel === "viewer") && (
             <SidePanel
               title={panelTitle}
               icon={panel === "settings" ? "settings" : panel === "query" ? "search" : "tree"}
@@ -1013,7 +1082,7 @@ export default function App() {
                   <div className="flex justify-end">
                     <SegmentedControl
                       value={view}
-                      onChange={(v) => setView(v as ViewMode)}
+                      onChange={(v) => changeView(v as ViewMode)}
                       options={viewsFor(fileKind)}
                     />
                   </div>
@@ -1093,7 +1162,8 @@ export default function App() {
             支持 JSON / JSONC / JSONL、Markdown、YAML、TOML、CSV、XML、HTML、INI、代码文件与日志。
           </div>
           <div className="text-ink-tertiary">
-            提示：文档区默认显示文本；「查看工具」面板提供树形 / 表格 / 预览等视图；
+            提示：新建文档默认按纯文本编辑；Markdown 打开即整页阅读，Ctrl+B 在阅读 /
+            源码间切换；其他格式的树形 / 表格 / 预览仍使用右侧「查看工具」面板。
             拖动标签页可分离为独立窗口。
           </div>
         </div>

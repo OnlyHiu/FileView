@@ -217,12 +217,23 @@ function docStateFor(tab: Tab | undefined, currentView: ViewMode) {
 }
 
 /**
- * 打开 Markdown/HTML 时默认展开预览面板：这类文件的主要用途就是看渲染效果，
- * 不必再手动点菜单切到「预览视图」。其余文件类型保持原面板状态。
+ * 打开 Markdown / HTML 时的默认预览策略。
+ *
+ * - Markdown：阅读视图直接铺满主界面（不再占用右侧「查看工具」面板的一半宽度），
+ *   因此 `view = "preview"` 由 App 在主区域渲染 MarkdownPreview，并顺手收起面板。
+ *   空文件没有可读内容，回到源码编辑，避免一打开就被空预览挡住。
+ * - HTML：仍然沿用右侧查看工具面板的沙箱预览。
+ *
+ * 其余文件类型保持原面板状态。
  */
 function autoPreviewFor(tab: Tab | undefined): { view: ViewMode; panel: PanelKind } | null {
   const kind = kindFromPath(tab?.path ?? null);
-  if (kind === "markdown" || kind === "html") {
+  if (kind === "markdown") {
+    return tab && tab.text.trim()
+      ? { view: "preview", panel: "none" }
+      : { view: "raw", panel: "none" };
+  }
+  if (kind === "html") {
     return { view: "preview", panel: "viewer" };
   }
   return null;
@@ -258,9 +269,9 @@ export const useJsonStore = create<JsonState>((set, get) => ({
   tabs: [makeTab()],
   activeTabId: 1,
   panel: "none",
-  view: "tree",
+  view: "raw",
   parseMode: "strict",
-  fileKind: "json",
+  fileKind: "text",
   result: null,
   parsing: false,
   expanded: {},
@@ -908,10 +919,18 @@ export const useJsonStore = create<JsonState>((set, get) => ({
     set({ statusMessage: `已替换 ${count} 处` });
   },
 
-  /** 外部定位请求：搜索结果面板点击命中后跳转到指定位置 */
+  /**
+   * 外部定位请求：搜索结果面板点击命中后跳转到指定位置。
+   *
+   * Markdown 的阅读视图是渲染后的只读 HTML，无法按字符偏移定位命中；
+   * 点击 Markdown 的搜索结果时切回源码视图，让原有「定位到命中」继续生效。
+   */
   revealAt: (path, offset, length) =>
     set((s) => ({
       docReveal: { path, offset, length, nonce: (s.docReveal?.nonce ?? 0) + 1 },
+      ...(kindFromPath(path) === "markdown" && s.view === "preview"
+        ? { view: "raw" as ViewMode }
+        : {}),
     })),
 
   setQueryExpr: (e) => set({ queryExpr: e }),

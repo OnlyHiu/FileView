@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveRelativePath } from "./paths.ts";
+import { resolveRelativePath, splitHref } from "./paths.ts";
 
 test("同目录的相对链接", () => {
   assert.equal(resolveRelativePath("C:\\docs\\note.md", "README.md"), "C:\\docs\\README.md");
@@ -40,4 +40,44 @@ test("空链接返回 null", () => {
 
 test("没有目录的文件名按当前目录解析", () => {
   assert.equal(resolveRelativePath("note.md", "README.md"), "README.md");
+});
+
+// ============================================================
+// Markdown 链接：文件 + 锚点（v0.2.3）
+// ============================================================
+
+test("拆分文件与锚点，锚点单独 URL 解码", () => {
+  assert.deepEqual(splitHref("other.md#章节"), { path: "other.md", anchor: "章节" });
+  assert.deepEqual(splitHref("other.md#%E7%AB%A0%E8%8A%82"), {
+    path: "other.md",
+    anchor: "章节",
+  });
+  assert.deepEqual(splitHref("#功能"), { path: "", anchor: "功能" });
+  assert.deepEqual(splitHref("other.md"), { path: "other.md", anchor: null });
+});
+
+test("带锚点的相对链接只解析文件部分", () => {
+  assert.equal(
+    resolveRelativePath("C:\\docs\\note.md", "sub/other.md#章节"),
+    "C:\\docs\\sub\\other.md"
+  );
+  assert.equal(
+    resolveRelativePath("C:\\docs\\note.md", "../README.md#%E5%8A%9F%E8%83%BD"),
+    "C:\\README.md"
+  );
+});
+
+test("只有锚点的链接没有文件路径", () => {
+  assert.equal(resolveRelativePath("C:\\docs\\note.md", "#功能"), null);
+});
+
+test("文件名中的 %23 不被当成锚点分隔符", () => {
+  assert.equal(
+    resolveRelativePath("C:\\docs\\note.md", "a%23b.md"),
+    "C:\\docs\\a#b.md"
+  );
+});
+
+test("非法百分号转义不会让整个链接失效", () => {
+  assert.equal(resolveRelativePath("C:\\docs\\note.md", "100%汇报.md"), "C:\\docs\\100%汇报.md");
 });
